@@ -1,0 +1,35 @@
+# ── Dados brutos e processados — NUNCA no git ─────────────────────────────────
+# Esses arquivos ficam no S3 e são rastreados pelo DVC (.dvc files SIM, dados NÃO)
+raw/
+processed/
+
+# Exceto os arquivos de metadados DVC que descrevem os dados
+!raw/.gitkeep
+!processed/.gitkeep
+!*.dvc
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# ── Env secrets ───────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── DVC internals (o diretório .dvc/ tem seu próprio .gitignore gerado) ───────
+# Não ignorar — o DVC precisa que .dvc/config e .dvc/plots estejam no git
+# .dvc/tmp/ e .dvc/cache/ são ignorados pelo próprio DVC
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+logs/*.log
+*.log
+
+# ── IDE / OS ──────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

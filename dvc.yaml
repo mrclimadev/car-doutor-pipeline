@@ -1,0 +1,72 @@
+# DVC Pipeline — CAR Doutor Data Pipeline
+# Executa com: dvc repro
+# Rastreia dados com: dvc push / dvc pull
+#
+# Remote configurado em .dvc/config:
+#   dvc remote add -d s3remote s3://car-doutor-geodata/dvc-store
+#   dvc remote modify s3remote region us-east-1
+#
+# Fluxo completo:
+#   1. download_bases.py  → raw/sicar_mt/*.zip, raw/prodes_mt/, ...
+#   2. convert_to_parquet → processed/vectors/*.parquet
+#   3. upload_to_s3.py    → s3://car-doutor-geodata/bases/mt/vectors/
+#
+# Os arquivos .dvc gerados aqui SÃO commitados no git.
+# Os dados binários (raw/, processed/) NÃO vão no git — ficam no S3.
+
+stages:
+
+  download:
+    cmd: python download_bases.py
+    deps:
+      - download_bases.py
+      - config.py
+    outs:
+      # DVC rastreia os ZIPs brutos (cache no S3 do DVC)
+      - raw/sicar_mt/AREA_IMOVEL.zip
+      - raw/sicar_mt/APPS.zip
+      - raw/sicar_mt/VEGETACAO_NATIVA.zip
+      - raw/sicar_mt/HIDROGRAFIA.zip
+      - raw/sicar_mt/AREA_CONSOLIDADA.zip
+      - raw/sicar_mt/USO_RESTRITO.zip
+      - raw/sicar_mt/RESERVA_LEGAL.zip
+    # Dados do SICAR são manuais — marcar como cached para não baixar automaticamente
+    # Execute manualmente: dvc run -s download
+
+  convert:
+    cmd: python convert_to_parquet.py
+    deps:
+      - convert_to_parquet.py
+      - config.py
+      - raw/sicar_mt/AREA_IMOVEL.zip
+      - raw/sicar_mt/APPS.zip
+      - raw/sicar_mt/VEGETACAO_NATIVA.zip
+      - raw/sicar_mt/HIDROGRAFIA.zip
+      - raw/sicar_mt/AREA_CONSOLIDADA.zip
+      - raw/sicar_mt/USO_RESTRITO.zip
+      - raw/sicar_mt/RESERVA_LEGAL.zip
+    outs:
+      # Parquets processados — rastreados pelo DVC, hospedados no S3
+      - processed/vectors/sicar_area_imovel.parquet
+      - processed/vectors/sicar_apps.parquet
+      - processed/vectors/sicar_vegetacao_nativa.parquet
+      - processed/vectors/sicar_hidrografia.parquet
+      - processed/vectors/sicar_area_consolidada.parquet
+      - processed/vectors/sicar_uso_restrito.parquet
+    params:
+      - config.py:
+          - ESTADO
+
+  upload:
+    cmd: python upload_to_s3.py
+    deps:
+      - upload_to_s3.py
+      - config.py
+      - processed/vectors/sicar_area_imovel.parquet
+      - processed/vectors/sicar_apps.parquet
+      - processed/vectors/sicar_vegetacao_nativa.parquet
+      - processed/vectors/sicar_hidrografia.parquet
+      - processed/vectors/sicar_area_consolidada.parquet
+      - processed/vectors/sicar_uso_restrito.parquet
+    # Upload não produz artefato local — sempre re-executa se deps mudarem
+    always_changed: false

@@ -1,0 +1,114 @@
+name: Data Pipeline
+
+on:
+  # Disparo manual pelo GitHub UI com parâmetros
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "Estágio a executar"
+        required: true
+        default: "convert+upload"
+        type: choice
+        options:
+          - convert+upload   # Re-processa parquets e faz upload (mais comum)
+          - upload-only      # Só re-sobe para S3 (parquets já existem no cache DVC)
+          - full             # Download manual não disponível — dados SICAR são manuais
+      estado:
+        description: "Estado (sigla)"
+        required: true
+        default: "MT"
+        type: string
+      dry_run:
+        description: "Dry run (não faz upload real)"
+        required: false
+        default: false
+        type: boolean
+
+  # Agendamento mensal para pegar atualizações do SICAR
+  # (descomente quando tiver acesso à API automática do SICAR)
+  # schedule:
+  #   - cron: "0 3 1 * *"  # Todo dia 1 às 03:00 UTC
+
+jobs:
+  pipeline:
+    name: Processar e publicar dados (${{ inputs.estado || 'MT' }})
+    runs-on: ubuntu-latest
+    # Permissão para assumir IAM Role via OIDC (sem credenciais hardcoded)
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ── Autenticação AWS via OIDC ──────────────────────────────────────────
+      - name: Configurar credenciais AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+
+      # ── Python + dependências ──────────────────────────────────────────────
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências
+        run: |
+          pip install -r requirements.txt
+          pip install dvc[s3]
+
+      # ── DVC: restaurar cache de dados ─────────────────────────────────────
+      - name: DVC pull (restaurar dados do S3)
+        run: dvc pull --run-cache
+        env:
+          ESTADO: ${{ inputs.estado || 'MT' }}
+        # Se falhar (primeira vez), continua — os raw dados são manuais
+
+      # ── Converter shapefiles → parquets ───────────────────────────────────
+      - name: Converter para Parquet
+        if: inputs.stage != 'upload-only'
+        run: python convert_to_parquet.py
+        env:
+          ESTADO: ${{ inputs.estado || 'MT' }}
+
+      # ── Upload para S3 (camada de produção que o backend lê) ──────────────
+      - name: Upload para S3
+        if: inputs.dry_run != true
+        run: python upload_to_s3.py
+        env:
+          ESTADO:     ${{ inputs.estado || 'MT' }}
+          S3_BUCKET:  ${{ secrets.S3_BUCKET }}
+          S3_PREFIX:  bases/${{ inputs.estado || 'mt' }}/vectors
+          AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
+
+      # ── DVC: salvar novos artefatos no cache ──────────────────────────────
+      - name: DVC push (salvar cache de dados no S3)
+        if: inputs.dry_run != true
+        run: dvc push
+
+      # ── Notificar backend para recarregar cache ────────────────────────────
+      # O backend usa @lru_cache — em produção, reinicie o container após pipeline
+      - name: Notificar deploy do backend
+        if: inputs.dry_run != true
+        run: |
+          echo "✅ Pipeline concluído para estado ${{ inputs.estado }}"
+          echo "⚠️  Reinicie o container do backend para recarregar o cache de parquets"
+          # Exemplo Railway:
+          # railway redeploy --service car-doutor-backend
+        # env:
+        #   RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+      # ── Sumário do job ────────────────────────────────────────────────────
+      - name: Sumário
+        run: |
+          echo "## 📦 Pipeline Concluído" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Campo | Valor |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| Estado | ${{ inputs.estado || 'MT' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Estágio | ${{ inputs.stage || 'convert+upload' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Dry run | ${{ inputs.dry_run || false }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Bucket S3 | ${{ secrets.S3_BUCKET }} |" >> $GITHUB_STEP_SUMMARY
+          ls -lh processed/vectors/*.parquet 2>/dev/null | awk '{print "| "$NF" | "$5" |"}' >> $GITHUB_STEP_SUMMARY || true
