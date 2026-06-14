@@ -51,12 +51,15 @@ log = logging.getLogger(__name__)
 
 # Camadas SICAR — todas ficam em raw/sicar_mt/
 SICAR_LAYERS = {
-    "AREA_IMOVEL":      "sicar_area_imovel",
-    "APPS":             "sicar_apps",
-    "VEGETACAO_NATIVA": "sicar_vegetacao_nativa",
-    "HIDROGRAFIA":      "sicar_hidrografia",
-    "AREA_CONSOLIDADA": "sicar_area_consolidada",
-    "USO_RESTRITO":     "sicar_uso_restrito",
+    "AREA_IMOVEL":           "sicar_area_imovel",
+    "APPS":                  "sicar_apps",
+    "VEGETACAO_NATIVA":      "sicar_vegetacao_nativa",
+    "HIDROGRAFIA":           "sicar_hidrografia",
+    "AREA_CONSOLIDADA":      "sicar_area_consolidada",
+    "USO_RESTRITO":          "sicar_uso_restrito",
+    "RESERVA_LEGAL":         "sicar_reserva_legal",
+    "AREA_POUSIO":           "sicar_area_pousio",
+    "SERVIDAO_ADMINISTRATIVA": "sicar_servidao_administrativa",
 }
 
 SICAR_RAW_DIR = RAW_DIR / "sicar_mt"
