@@ -145,7 +145,7 @@ def download_source(name: str, cfg: dict) -> None:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Download bases geoespaciais — CAR Doutor")
+    parser = argparse.ArgumentParser(description="Download bases geoespaciais — Green Car")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--all", action="store_true", help="Baixar todas as bases")
     group.add_argument("--source", choices=list(SOURCES.keys()), help="Baixar fonte específica")

@@ -1,5 +1,5 @@
 """
-Configurações centrais do pipeline de dados — CAR Doutor
+Configurações centrais do pipeline de dados — Green Car
 Suporte a múltiplos estados: MT, DF, PA, GO, ...
 """
 
@@ -17,13 +17,13 @@ for d in [RAW_DIR, PROCESSED_DIR, LOGS_DIR]:
 
 # ── AWS ────────────────────────────────────────────────────────────────────────
 AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
-S3_BUCKET  = os.getenv("S3_BUCKET", "car-doutor-geodata")
+S3_BUCKET  = os.getenv("S3_BUCKET", "green-car-geodata")
 
 # ── Estados suportados ─────────────────────────────────────────────────────────
 # Estrutura de pastas:
 #   raw/sicar_<uf>/          ← ZIPs baixados de car.gov.br (manual)
 #   processed/<uf>/vectors/  ← GeoParquets prontos para o backend
-#   s3://car-doutor-geodata/bases/<uf>/vectors/  (produção)
+#   s3://green-car-geodata/bases/<uf>/vectors/  (produção)
 ESTADOS = {
     "MT": {
         "nome":    "mato_grosso",

@@ -160,7 +160,7 @@ def validate_parquet(path: Path) -> None:
 # ── CLI ────────────────────────────────────────────────────────────────────────
 
 def main():
-    parser = argparse.ArgumentParser(description="Converte SICAR → GeoParquet — CAR Doutor")
+    parser = argparse.ArgumentParser(description="Converte SICAR → GeoParquet — Green Car")
 
     parser.add_argument(
         "--estado", required=True, choices=list(ESTADOS),
